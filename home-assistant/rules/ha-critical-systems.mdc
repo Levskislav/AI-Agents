@@ -1,0 +1,48 @@
+---
+description: Higher-risk logic - heating, climate control, water heating, EV charging for BMW i3s and NRGKick/Toko, and energy calculations
+alwaysApply: false
+---
+
+# Heating, Climate and Water Heating
+
+Treat these as higher-risk systems. Before changing anything, establish:
+
+- Which sensor is the source of truth
+- Which actuator physically enables the system
+- How the thermostat interprets its setpoint
+- Whether the device has internal hysteresis
+- Whether an external control loop exists, and whether the device's own control
+  conflicts with Home Assistant
+- What happens when the sensor becomes unavailable
+- What happens after a Home Assistant restart
+- Whether a maximum runtime should exist
+- Whether a physical safety mechanism exists outside Home Assistant
+
+**Home Assistant must never be the only safety mechanism** for a system that can
+overheat or cause damage.
+
+An unavailable sensor must fail safe, not fail hot:
+
+```jinja
+{# ✅ missing data leaves heating off rather than defaulting to "cold" #}
+{% set t = states('sensor.living_room_temp') | float(default=none) %}
+{{ t is not none and t < states('input_number.desired_temperature_living_room') | float(default=21) }}
+```
+
+# EV Charging and Energy
+
+For BMW i3s, NRGKick/Toko and charge-limit calculations:
+
+- Verify every unit, and verify the battery-capacity assumption rather than
+  inheriting it from older code
+- Distinguish energy from power, and the **configured limit** from **actually
+  delivered energy**
+- Account for charging losses
+- Prevent negative limits and values above what the equipment supports (clamp)
+- Handle delayed, stale or invalid vehicle states
+- Never use a cloud-reported state as the only source for a safety-relevant control
+- Always provide a manual override
+- Do not change charging logic without verifying the actual API and entity semantics
+
+Utility meters and SQL/statistics sensors are easy to misread: confirm whether a
+value is a total, a cycle sum, or a per-charge figure before building logic on it.

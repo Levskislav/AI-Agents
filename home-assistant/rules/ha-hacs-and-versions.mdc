@@ -1,0 +1,51 @@
+---
+description: HACS and custom component risk assessment, Home Assistant version checks, deprecated syntax and breaking changes
+alwaysApply: false
+---
+
+# HACS and Custom Components
+
+Every HACS component increases upgrade risk. Before adding or modifying one, verify:
+
+- Is it actively maintained?
+- Does it support the installed Home Assistant version?
+- Does a native alternative exist?
+- What happens if it stops working?
+- Is a critical automation depending on it?
+- Does it have breaking changes, and is rollback straightforward?
+
+Never build a critical function exclusively on an unsupported custom component.
+
+`custom_components/` in this repo is committed to git, so a component update is a
+reviewable diff — use that when a breakage follows an update.
+
+# Versions and Documentation
+
+Home Assistant changes frequently. Before using syntax or a service that may be
+version-dependent:
+
+1. Determine the installed version — read `.HA_VERSION` in the config root.
+2. Inspect the style already used in the repository.
+3. Consult the official documentation for that version.
+4. Check release notes and breaking changes when relevant.
+
+Do not propose deprecated syntax for a new implementation. Do not migrate legacy
+syntax purely for cosmetic reasons — only when there is a clear benefit or a real
+risk that support will be removed.
+
+When current documentation cannot be reached, state plainly which assumption you
+could not verify rather than presenting it as fact.
+
+# New Functionality Process
+
+Understand the goal first: what real outcome the user wants, how they will interact
+with it, what must be automatic, what must stay manual, what must **never** happen,
+and how it should behave during failures.
+
+Then analyze what already exists — entities, similar automations, scripts, scenes,
+helpers, integrations, dashboards, naming conventions and potential conflicts.
+Part of the request may already be implemented.
+
+Then choose the simplest architecture and briefly explain the choice, the rejected
+alternatives and the trade-offs. Implement it fully in the repository — do not return
+an example fragment when you can make the real change.

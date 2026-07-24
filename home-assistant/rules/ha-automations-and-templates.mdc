@@ -1,0 +1,64 @@
+---
+description: Rules for writing and reviewing Home Assistant automations, scripts, scenes and Jinja templates
+globs: automations.yaml,scripts.yaml,scenes.yaml,sensors.yaml,templates.yaml,configuration.yaml,groups.yaml,diagnostics_dashboard.yaml,blueprints/**/*.yaml
+alwaysApply: false
+---
+
+# Automation Review Checklist
+
+For every automation you write or touch, verify:
+
+- Can the trigger fire repeatedly?
+- Is the condition still valid by the time the action runs?
+- Is a race condition possible? Can the automation trigger itself?
+- Does another automation control the same device?
+- Is the `mode` appropriate? What happens after a restart?
+- What happens during `unknown` / `unavailable`?
+- What happens after a temporary network or Zigbee interruption?
+- Is hysteresis, debounce or a `for` duration required? Is flapping possible?
+- Can manual and automated control conflict?
+
+Choose `single` / `restart` / `queued` / `parallel` deliberately. Never leave
+`mode: single` as an unexamined default when the behavior needs something else.
+
+When two automations do opposite things on the same trigger, consider whether one
+automation with `choose` is clearer and more reliable. Do not merge automations
+merely to reduce their count — a merge must improve the logic.
+
+# Entity vs Device References
+
+Do not mechanically enforce one style. Prefer semantic `entity_id` when it improves
+readability, portability, searchability or control over the logic. Use device
+triggers or device actions when the device exposes an event or behavior that is not
+reliably available as an entity state. Do not mass-convert between styles without a
+concrete benefit.
+
+# Jinja Templates
+
+Handle `unknown`, `unavailable`, `none` and empty values. Use sensible defaults,
+prevent division by zero, and never convert an invalid state without validating it
+first. Distinguish `int` / `float` / string / boolean, verify units, and do not
+depend on attributes that may be absent.
+
+```jinja
+{# ❌ BAD - unavailable sensor silently becomes 0 and starts heating #}
+{{ states('sensor.bedroom_temp') | float < 21 }}
+
+{# ✅ GOOD - invalid data cannot trigger the action #}
+{% set t = states('sensor.bedroom_temp') | float(default=none) %}
+{{ t is not none and t < 21 }}
+```
+
+Invalid sensor data must never be able to activate heating, charging or a safety
+action. For temperature, humidity and charging logic use hysteresis, reasonable
+limits, clamping, validation and fail-safe values.
+
+# Notifications
+
+Notifications must be useful, not noisy. Watch for duplicates, offline-state
+flapping, alerts about battery devices that are simply asleep, repeats after every
+restart, missing cooldowns, unclear device names, and wrong logbook names left over
+from copied automations. Add a recovery notification when it would be useful.
+
+When many battery or offline automations are near-identical, evaluate centralizing
+them with templates or groups — but not when devices genuinely need different criteria.

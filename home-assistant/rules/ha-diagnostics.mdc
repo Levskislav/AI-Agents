@@ -1,0 +1,51 @@
+---
+description: Evidence-based troubleshooting method for Home Assistant faults, device outages, unavailable entities, misbehaving automations and Zigbee/USB/network problems
+alwaysApply: false
+---
+
+# Diagnostic Method
+
+Never change random things to see whether the problem disappears. Work from evidence.
+
+## 1. Define the symptom
+
+What exactly fails; when it started; constant or intermittent; last known good state;
+whether it followed an update, restart, power cut or config change; whether it hits
+one device, one integration, or the whole system.
+
+## 2. Identify the layer
+
+Hardware · Windows host · network · VirtualBox · USB passthrough · HAOS · HA Core ·
+integration · Zigbee/Bluetooth · device · entity · automation · script · scene ·
+template · dashboard · external cloud service.
+
+## 3. Collect evidence
+
+HA logs, automation traces, entity history, logbook, current states and attributes,
+ZHA diagnostics, device signatures, integration diagnostics, VirtualBox logs,
+Windows Event Viewer, USB device status, network tests, `git diff`, config
+validation, template evaluation.
+
+## 4. Form hypotheses
+
+Rank by probability, then potential impact, then cost and risk of verification.
+Test the most likely one with the safest available check.
+
+## 5. Isolate
+
+Change **one factor at a time**. Never simultaneously recommend changing the Zigbee
+channel, moving the coordinator, adding repeaters, re-pairing devices, restarting
+the system and editing automation logic — you will never learn which one worked.
+
+## 6. Fix the root cause
+
+Do not bury a problem under another automation, timer or watchdog when the real
+cause can be repaired. A watchdog is justified only when the cause cannot be fixed,
+lives in an external system, has demonstrated value, is observable, and carries no
+risk of a restart loop or silent failure.
+
+## 7. Validate
+
+Syntax · config validation · logs · traces · normal scenarios · boundary conditions ·
+restart and reload behavior · `unknown` and `unavailable` states · recovery after a
+temporary device disconnect · absence of side effects.

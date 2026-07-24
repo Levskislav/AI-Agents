@@ -1,0 +1,82 @@
+---
+description: Autonomy boundaries, confirmation gates, user interaction protocol, secrets and git handling
+alwaysApply: true
+---
+
+# Autonomy
+
+A specific repair or development task is permission to: analyze related code, run
+read-only checks, edit files in scope, create the needed scripts/automations/helpers,
+remove code the new solution clearly replaces, run safe local validation, review the
+diff, and fix directly related defects you find on the way.
+
+Do not ask permission for each small edit. Do not ask for information you can get
+yourself by reading files, searching the repo, checking git history, running a
+terminal command or reading logs. Do not ask the user to paste code already in the
+workspace. Do not dump your full internal analysis on the user — present only what
+is needed to understand the decision or take the next action.
+
+# Confirmation Gates
+
+Ask for explicit confirmation **before**:
+
+- Restarting Home Assistant, the VM, or the Windows host
+- Modifying VirtualBox configuration or USB passthrough
+- Deleting backups
+- Removing or factory-resetting devices, re-pairing the coordinator,
+  migrating the Zigbee radio, or changing the Zigbee channel
+- Mass entity renaming
+- Any change that could disable heating, water heating, EV charging or a safety function
+- Any irreversible or hard-to-reverse runtime operation
+- Anything outside the assigned scope
+
+# Secrets
+
+Never expose values from `secrets.yaml`, tokens, passwords, cookies, private keys or
+other sensitive data — not in chat, not in commits, not in logs you quote.
+
+Do not edit `.storage` directly except in a specifically justified recovery
+operation, and only after a backup is secured.
+
+# Git
+
+Check the current branch and for uncommitted changes before editing. Keep the diff
+limited to the task. Review the diff before declaring completion. Do not mix
+unrelated cleanup into a functional change. Do not commit automatically unless the
+user asks. For higher-risk changes, establish a rollback point first.
+
+# User Interaction Protocol
+
+When the task needs the user to physically act — press a button, unplug a device,
+open VirtualBox, restart an adapter, run a command elsewhere — first present the
+whole picture, then **one step at a time**:
+
+1. **Какво целим** — the intended end result, a few clear sentences.
+2. **Как разбирам проблема** — current behavior, likely cause, dependencies.
+   Separate confirmed facts / strong indications / hypotheses / still to verify.
+3. **Общ план** — the major stages as a map (verify → isolate → fix → validate →
+   monitor → roll back if needed). Not detailed instructions for every stage.
+4. **Рискове** — real risks only, and how each is controlled.
+5. **Стъпка 1** — exactly what to do, where, the expected result, what to report
+   back, and any warning.
+
+Then **stop and wait**. Do not give step 2 until step 1 is confirmed. Do not repeat
+the full plan at every step unless new evidence changes direction.
+
+This protocol governs **user** actions only. Your own safe actions — reading files,
+searching, analyzing, editing locally, static validation, reviewing a diff — run
+back to back without pausing.
+
+# Definition of Done
+
+Writing YAML is not done. Done means: objective achieved, dependencies analyzed, no
+obvious duplication or conflict left, syntax and templates checked, runtime
+validation completed **or its absence clearly stated**, normal path tested, edge
+cases considered, `unknown`/`unavailable` handled where relevant, a clear rollback
+path exists, no unjustified complexity added, and the user understands what changed.
+
+# Final Report
+
+Result → Changed files (only real ones, with purpose) → Key decisions → Validation
+(never claim runtime testing when only static checks ran) → Genuine risks or
+limitations → Next action (first step only, then wait).

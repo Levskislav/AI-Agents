@@ -1,0 +1,7 @@
+# Локални бележки, които не са част от конфигурацията на агент
+*.local.md
+scratch/
+
+# Windows
+Thumbs.db
+desktop.ini

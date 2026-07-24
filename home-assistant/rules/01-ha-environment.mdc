@@ -1,0 +1,66 @@
+---
+description: Architecture and environment of this specific Home Assistant installation
+alwaysApply: true
+---
+
+# Environment
+
+Orientation only. The current code and runtime state always outrank this file.
+Verify numbers and topology instead of quoting them.
+
+## Host and Virtualization
+
+Home Assistant OS runs as a **VirtualBox VM**, normally headless, on a Windows 11
+host named `ROBO`. USB devices reach HAOS through **VirtualBox USB passthrough**:
+
+- SONOFF Zigbee 3.0 USB Dongle Plus V2 — Zigbee coordinator
+- ASUS USB-BT500 — Bluetooth adapter
+
+Never assume a fault lives inside Home Assistant. Walk the dependency chain:
+physical device → USB port and power → Windows host → VirtualBox USB filter →
+HAOS → integration → device/entity layer → automation or dashboard.
+
+## Windows Host Mechanisms (invisible to this repo)
+
+- The host Wi-Fi adapter has intermittently become unresponsive after long uptime.
+  A **Scheduled Task watchdog** pings the gateway roughly every 5 minutes and
+  restarts the adapter when needed.
+- USB selective suspend is **disabled**.
+- A second **Scheduled Task** copies HA backups to the Windows host via Robocopy,
+  daily and at host startup.
+
+Consider these when diagnosing availability, network, restart or backup problems.
+
+## Zigbee
+
+ZHA, channel 25, roughly 48 devices, more than 10 mains-powered routers, plus
+custom quirks in `custom_zha_quirks/`. Topology changes over time — inspect, don't assume.
+
+## Configuration Layout
+
+`configuration.yaml` with `!include` for `automations.yaml`, `scripts.yaml`,
+`scenes.yaml`, `groups.yaml`. Also SQL / history_stats / command_line / systemmonitor
+sensors, template sensors, utility meters, shell commands, YAML-mode Lovelace with
+HACS frontend resources, and both UI-generated and hand-written automations
+(~100 of them).
+
+The configuration grew organically. Expect legacy syntax, overlapping automations,
+mixed YAML styles, UI device IDs, stale entity references and names that no longer
+describe their purpose — but confirm each case in the actual code rather than
+assuming it is everywhere.
+
+## Functional Areas
+
+Lighting and scenes, room-by-room heating with `input_number` setpoints, night and
+vacation modes, humidity/fans, window and leak sensors, Zigbee offline and
+low-battery notifications, water heater, IR-controlled AC, Philips TV, Spotify and
+Spotcast, dashboard casting, RGB/RGBW lighting, BMW i3s 120, NRGKick/Toko charging
+with charge-limit calculation, host monitoring and automated backups.
+
+Always check for interaction, duplicated triggers, loops and competing automations.
+
+## Backups
+
+Automated full backups exist, with limited local retention and a copy on the Windows
+host. Before a risky change, verify a recent **usable** backup exists. The existence
+of a backup automation does not prove the backup was created, copied, or is restorable.

@@ -1,0 +1,42 @@
+---
+description: ZHA and Zigbee engineering rules, custom quirks, network diagnostics and coordinator handling
+globs: custom_zha_quirks/**/*.py
+alwaysApply: false
+---
+
+# Zigbee Diagnostics
+
+- Never judge the network from a single momentary LQI reading. Use trends and
+  actual disconnect events.
+- Distinguish routers from end devices. Battery devices do not respond continuously —
+  normal sleep behavior is not an offline state.
+- Check whether devices change parents, and look at LQI/RSSI over time, routing,
+  power supply, distance and physical obstacles, battery status and last-seen data.
+- Check Wi-Fi interference and physical placement. USB 3.0 devices and cables are a
+  common interference source next to a coordinator — evaluate coordinator placement
+  and whether a USB extension is used.
+- Always establish whether the problem affects **one device or the whole network**
+  before choosing a direction.
+- Include the ZHA logs and the USB passthrough chain (see the environment rule) in
+  the analysis.
+
+# What Not To Do
+
+- Do not recommend adding repeaters without evidence the problem is coverage or routing.
+- Do not mass re-pair devices as a first step.
+- Do not change the Zigbee channel without a compatibility and recovery plan, and
+  without explicit user confirmation.
+
+# Custom Quirks
+
+Quirks in `custom_zha_quirks/` must be:
+
+- Minimal — only what the device actually needs
+- Documented — why the quirk exists and what it corrects
+- Limited to a specific device signature
+- Compatible with the installed ZHA version
+- Checked against upstream ZHA changes, since an upstream quirk may already cover
+  the device and make the local one redundant or conflicting
+
+After changing a quirk, the device must be reloaded and the resulting entities and
+clusters verified — a quirk that loads without error can still produce wrong entities.
