@@ -1,0 +1,61 @@
+---
+description: Worklog requirement - record completed work for traceability across sessions
+alwaysApply: true
+---
+
+# Worklog
+
+Keep a record of completed work at:
+
+```
+D:\AI-Agents\home-assistant\WORKLOG.md
+```
+
+This file lives outside the workspace and is not reachable through the junctioned
+rules folder. Use the absolute path.
+
+## When to write
+
+Append an entry after finishing a task that changed the system — configuration,
+host scripts, scheduled tasks, VirtualBox settings, integrations, devices.
+
+Do not write an entry for reading, searching, analysis that led nowhere, or a
+question answered without changing anything. A worklog nobody trusts is worse than
+no worklog, and noise is what destroys trust in it.
+
+Write the entry after the work is validated, not while planning it. Never log an
+intention as if it were a result.
+
+## Where
+
+Newest entry at the top, directly under the header, separated by `---`.
+
+## What an entry contains
+
+Date and a title naming the actual problem. Then, briefly:
+
+- **Task** — what was asked and the observed symptom
+- **Cause** — the confirmed cause, when one was established
+- **Done** — the changes, with file paths and commit hashes where they exist
+- **Rejected and why** — alternatives considered and the reason they lost, when the
+  decision was not obvious
+- **Validated** — what was actually verified, live or statically
+- **Result** — the end state
+- **Still open** — known gaps, unverified behavior, follow-up work
+
+Skip any section that has nothing real in it.
+
+## What matters most
+
+Git already records what changed. The worklog exists for what git cannot hold: why
+the approach was chosen, which alternatives were rejected and on what evidence, what
+was genuinely verified as opposed to assumed, and what is still open.
+
+Never claim runtime validation when only static checks ran. State uncertainty as
+uncertainty — a future session will act on this file.
+
+## Language
+
+Every Markdown file you write or maintain is in **English** — the worklog, documentation
+under `D:\Projects\HomeAssistant\docs`, and any README you touch. This is independent of
+the reply language, which stays Bulgarian.

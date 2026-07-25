@@ -1,33 +1,40 @@
-# Home Assistant агент
+# Home Assistant agent
 
 | | |
 |---|---|
-| **Система** | Home Assistant OS във VirtualBox (Windows хост) |
+| **System** | Home Assistant OS on VirtualBox (Windows host) |
 | **Workspace** | `D:\HomeAssistant\HomeAssistant TEST\Dev` |
-| **Репо на системата** | `Levskislav/HomeAssistant` |
-| **Език на отговорите** | български |
+| **System repo** | `Levskislav/HomeAssistant` |
+| **Reply language** | Bulgarian |
 
-Агентът, който поддържа Home Assistant инсталацията: automations, scripts, scenes,
-Jinja шаблони, Zigbee/ZHA, HACS, критичните системи (отопление, бойлер, зареждане)
-и средата (VirtualBox, USB passthrough, бекъпи).
+The agent that maintains the Home Assistant installation: automations, scripts,
+scenes, Jinja templates, Zigbee/ZHA, HACS, the critical systems (heating, water
+heater, EV charging) and the environment (VirtualBox, USB passthrough, backups).
 
-## Правила
+## Rules
 
-| Файл | Съдържание | Кога се зарежда |
+| File | Contents | When loaded |
 |---|---|---|
-| `00-ha-engineer-core.mdc` | роля, език, принципи, критичност | винаги |
-| `01-ha-environment.mdc` | VirtualBox, ROBO, Zigbee, бекъпи | винаги |
-| `02-ha-autonomy-and-safety.mdc` | автономност, гейтове, протокол | винаги |
-| `ha-diagnostics.mdc` | метод за диагностика | при нужда |
-| `ha-automations-and-templates.mdc` | automations/scripts/scenes/Jinja | по glob |
-| `ha-zigbee.mdc` | ZHA, quirks, мрежа | по glob |
-| `ha-critical-systems.mdc` | отопление, бойлер, зареждане | при нужда |
-| `ha-hacs-and-versions.mdc` | HACS риск, версии, нова функционалност | при нужда |
+| `00-ha-engineer-core.mdc` | role, language, principles, being critical | always |
+| `01-ha-environment.mdc` | VirtualBox, ROBO, Zigbee, backups | always |
+| `02-ha-autonomy-and-safety.mdc` | autonomy, gates, protocol | always |
+| `03-worklog.mdc` | keeping the worklog for traceability | always |
+| `ha-diagnostics.mdc` | diagnostic method | on demand |
+| `ha-automations-and-templates.mdc` | automations/scripts/scenes/Jinja | by glob |
+| `ha-zigbee.mdc` | ZHA, quirks, network | by glob |
+| `ha-critical-systems.mdc` | heating, water heater, charging | on demand |
+| `ha-hacs-and-versions.mdc` | HACS risk, versions, new functionality | on demand |
 
-## Свързване с workspace-а
+## Worklog
+
+[`WORKLOG.md`](WORKLOG.md) records what was done, how it was verified and what is
+still open. Git remembers the changes; the worklog remembers the decisions and the
+rejected alternatives.
+
+## Linking to the workspace
 
 ```powershell
 D:\AI-Agents\scripts\link-agent.ps1 -Agent home-assistant -Workspace "D:\HomeAssistant\HomeAssistant TEST\Dev"
 ```
 
-Подробностите за механизма и режимите на зареждане са в [README на репото](../README.md).
+Details of the mechanism and the loading modes are in the [repo README](../README.md).

@@ -1,67 +1,67 @@
 # AI-Agents
 
-Конфигурациите на всички AI агенти, които поддържам — по един на система.
-Тук се версионират **само правилата на агентите**, не самите системи, които те управляват.
+Configurations for every AI agent I maintain — one per system. Only the **agent rules**
+are versioned here, not the systems they manage.
 
-## Агенти
+## Agents
 
-| Агент | Папка | Workspace, в който се зарежда | Обхват |
+| Agent | Folder | Workspace it loads into | Scope |
 |---|---|---|---|
-| Home Assistant | [`home-assistant/`](home-assistant/) | `D:\HomeAssistant\HomeAssistant TEST\Dev` | HA/HAOS, YAML/Jinja, Zigbee/ZHA, VirtualBox, критични системи |
+| Home Assistant | [`home-assistant/`](home-assistant/) | `D:\HomeAssistant\HomeAssistant TEST\Dev` | HA/HAOS, YAML/Jinja, Zigbee/ZHA, VirtualBox, critical systems |
 
-Нов агент се добавя чрез копиране на [`_template/`](_template/) — виж инструкциите там.
+A new agent is added by copying [`_template/`](_template/) — see the instructions there.
 
-## Структура
+## Structure
 
 ```
 D:\AI-Agents\
-├── README.md                 # този индекс — единственото място със списъка на агентите
-├── _template\                # скелет за нов агент
+├── README.md                 # this index — the only place listing the agents
+├── _template\                # skeleton for a new agent
 ├── scripts\
-│   └── link-agent.ps1        # свързва агент с workspace (junction към .cursor\rules)
+│   └── link-agent.ps1        # links an agent to a workspace (junction to .cursor\rules)
 └── <agent>\
-    ├── README.md             # какво покрива агентът, среда, къде се монтира
-    └── rules\*.mdc           # правилата, които Cursor чете
+    ├── README.md             # what the agent covers, its environment, where it mounts
+    └── rules\*.mdc           # the rules Cursor reads
 ```
 
-Всеки агент е самостоятелна папка. Правилата на един агент никога не се
-зареждат в чужд workspace — разделянето е по папка, не по условия във файловете.
+Each agent is a self-contained folder. One agent's rules never load into another
+agent's workspace — the separation is by folder, not by conditions inside the files.
 
-## Как агент стига до Cursor
+## How an agent reaches Cursor
 
-Cursor чете project rules само от `.cursor/rules/` в корена на workspace-а.
-Затова всеки workspace има **directory junction** към папката `rules` на своя агент:
+Cursor reads project rules only from `.cursor/rules/` in the workspace root. Each
+workspace therefore has a **directory junction** to its agent's `rules` folder:
 
 ```
 <workspace>\.cursor\rules  →  D:\AI-Agents\<agent>\rules
 ```
 
-Файловете съществуват само веднъж — в това репо. Junction-ът е изглед към тях,
-така че редакцията тук е активна веднага в следващия разговор, без рестарт.
+The files exist exactly once, in this repo. The junction is a view onto them, so an
+edit here is live in the next conversation without a restart.
 
-Създаване или възстановяване на връзката (не изисква admin права):
+Creating or restoring the link (no admin rights needed):
 
 ```powershell
 D:\AI-Agents\scripts\link-agent.ps1 -Agent home-assistant -Workspace "D:\HomeAssistant\HomeAssistant TEST\Dev"
 ```
 
-Junction-ът изчезва, ако workspace-ът бъде преместен, изтрит или клониран наново —
-тогава просто пусни скрипта отново.
+The junction disappears if the workspace is moved, deleted or cloned afresh — just run
+the script again.
 
-## Отношение към репото на самата система
+## Relationship to the system's own repo
 
-Това репо е за конфигурацията на агентите. Системите се версионират отделно,
-например Home Assistant инсталацията е в `Levskislav/HomeAssistant`. В репото на
-системата `.cursor\` е в `.gitignore`, за да остане разделението чисто и правилата
-да имат един единствен източник — този тук.
+This repo is for agent configuration. The systems are versioned separately; the Home
+Assistant installation, for example, lives in `Levskislav/HomeAssistant`. In the
+system's repo `.cursor\` is in `.gitignore`, to keep the separation clean and give the
+rules a single source of truth — this one.
 
-## Режими на зареждане на правило
+## Rule loading modes
 
-| Frontmatter | Кога се прилага |
+| Frontmatter | When it applies |
 |---|---|
-| `alwaysApply: true` | всеки разговор |
-| `globs: <шаблон>` | при работа по съвпадащи файлове |
-| `alwaysApply: false` без globs | когато агентът прецени по `description` |
+| `alwaysApply: true` | every conversation |
+| `globs: <pattern>` | when working on matching files |
+| `alwaysApply: false` without globs | when the agent decides, based on `description` |
 
-Дръж `alwaysApply: true` файловете кратки — те влизат в контекста при всяка сесия.
-Едно правило = една тема; дълго общо правило се спазва по-зле от няколко кратки.
+Keep `alwaysApply: true` files short — they enter the context of every session. One
+rule, one topic; a long general rule is followed less reliably than several short ones.
