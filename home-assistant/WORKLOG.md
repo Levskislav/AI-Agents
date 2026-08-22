@@ -857,6 +857,153 @@ without a restart.
 
 ---
 
+## 2026-08-22 — Disabling IPv6 in HAOS does not disable IPv6, and the BT boot race is real
+
+**Task:** act on the previous entry — stop HA attempting IPv6 on a network that has none —
+and verify the Bluetooth passthrough across a host reboot.
+
+### IPv6: attempted, ineffective, and it is worth saying so plainly
+
+Set the interface's IPv6 method to `Disabled` in Settings → System → Network. `ha network
+info` then reports `method: disabled` for `enp0s3`, so the setting is stored. The address
+did not go away.
+
+Verified the hard way rather than by argument: the VM was shut down cleanly through
+`host shutdown`, the host was rebooted, and after the cold boot `fe80::5909:4af0:ec38:1a71`
+still answers pings from the host. Confirmed again after a second host reboot.
+
+Supervisor evidently maps its `DISABLED` method onto NetworkManager's link-local mode
+rather than a real `ipv6.method=disabled`, so the interface keeps exactly the address it
+had before. The runtime state is identical to the starting point, which means HA will keep
+resolving AAAA records and failing on them. **This fix does not work and the noise stays.**
+The setting is left as `Disabled` because it is equally inert either way.
+
+What would actually cure it: real IPv6 on the LAN, which is a router and ISP matter, not
+something configurable here. What must not be done: hiding the errors with a `logger`
+filter, which would also swallow genuine connection failures of the same shape.
+
+**Time spent versus value: poor.** The whole class is 28 log lines per 45 hours with no
+functional loss. Recorded here so the next session does not repeat the attempt.
+
+### Bluetooth: the passthrough broke on reboot, and the cause is a boot race
+
+After the first host reboot the dongle was `Busy` — Windows had bound it — and Bluetooth
+was dead in HA. The `Attach-BT-Dongle.ps1` runs logged the cause correctly at 13:42, 13:45
+and 13:50: `dongle is Busy - the global Hold filter is not applying, cannot attach`.
+
+**The mechanism, confirmed by a controlled observation.** With the VM shut down but the
+host still running, the dongle sits at `Held` and Windows shows no Bluetooth adapter at
+all. So the Hold filter works perfectly once the VirtualBox USB monitor service is up. It
+loses at boot, where `BTHUSB` binds the device first, and VirtualBox only ever holds a
+device on arrival — never one already bound.
+
+**The race is not deterministic.** Windows won it at the 13:40 boot and VirtualBox won it
+at the 14:05 boot, same machine, same configuration, 25 minutes apart. Any explanation
+that treats this as a fixed ordering is wrong.
+
+**Change made.** The `Busy` branch of `Attach-BT-Dongle.ps1` no longer just warns. It
+cycles the device through `Disable-PnpDevice` / `Enable-PnpDevice` on its hardware ID,
+which produces the fresh arrival the Hold filter can catch, then attaches as usual. Two
+guards: the cycle needs administrator rights, and it runs at most once every 30 minutes so
+a genuinely dead dongle is not cycled six times an hour by the 10-minute task.
+
+A second defect was found while reviewing the task order and fixed before it could bite:
+the cooldown marker survives a reboot, so a cycle shortly before a restart would have made
+the boot-time run sit out its own cooldown and leave Bluetooth dead for half an hour. The
+guard now also passes if the marker predates `LastBootUpTime`.
+
+**Validation is incomplete and this matters.** The happy path is verified — with the dongle
+already `Captured` the script exits 0 silently, writes nothing and creates no marker; with
+the VM down it exits 0 early. The `Busy` branch, which is the entire point of the change,
+**has never executed.** The 14:05 reboot went down the `Held` path because VirtualBox won
+the race, so the new code was skipped. A deliberate test — detach the dongle, let Windows
+bind it, run the script — was offered and the user chose to leave it. So the branch stays
+unproven until a reboot loses the race again. Its manual equivalent is known to work,
+having been done twice by hand today.
+
+`D:\Projects\HomeAssistant` is not a git repository, so the script and the documentation
+in it have no history and no rollback beyond a manual copy. Worth raising, not fixed.
+
+**Task order was reviewed and is correct.** `Start Home Assistant VM` fires on boot with no
+delay; `Attach HA Bluetooth Dongle` fires at boot + 2 minutes and then every 10 minutes,
+by which time the VM is running. Noted but not changed: the VM start task authenticates
+with a stored password, so changing the Windows account password would silently stop the
+VM from starting at boot. The Bluetooth task uses S4U and does not share that dependency.
+
+---
+
+## 2026-08-22 — The "flaky network" errors are three unrelated causes, and mostly IPv6
+
+**Task:** after the heater noise was gone, the largest remaining error group looked like
+network instability — Spotify, Yoto and Chromecast all failing across a 45 hour log.
+
+**First reading was wrong and the data corrected it.** The initial impression was bursts
+of simultaneous failure across three unrelated cloud services, which would point at the
+link. Extracting exact timestamps killed that: 41 separate single-line events spread
+evenly, almost always one service alone. In 45 hours there is exactly one coincidence,
+and it is 4 minutes wide. Not bursts.
+
+**Measured the paths.** 60 pings each to the router, the internet and the VM: zero loss,
+RTT 2.9 / 6.0 / 4.6 ms. DNS 10 of 10. Windows System log over 48 hours holds no link-down,
+no WLAN event and no USB re-enumeration. The host network is healthy. Worth stating that
+a 60 second sample against a once-per-hour event has under 2 percent chance of catching
+one, so this proves the path is clean, not that nothing intermittent exists.
+
+**The error text was the actual evidence.** `Cannot connect to host api.spotify.com:443
+ssl:default [Network unreachable]` is ENETUNREACH — a local routing failure, not a
+timeout. `api.spotify.com` publishes an AAAA record (`2600:1901:1:7c5::`) and this network
+has no IPv6 default route, only a link-local address. So the client resolves both
+families, sometimes tries IPv6 first, and fails instantly. It then reaches Spotify over
+IPv4, which is why nothing is actually broken.
+
+The group splits into three unrelated causes:
+
+| Cause | Count | Nature |
+|---|---|---|
+| IPv6 attempted with no route (Spotify) | 28 | Harmless, recovers on IPv4, pure log noise |
+| DNS timeouts from the router's resolver (Yoto) | 7 | Real but rare; `api.yotoplay.com` has no AAAA |
+| TV asleep or unreachable (Chromecast `Muzikanto`) | 9 | Local and expected |
+
+**No change made.** The Spotify group is cosmetic and the correct fix is either real IPv6
+on the network or disabling IPv6 on the HAOS interface — a runtime change that needs the
+user, for noise that costs nothing.
+
+**The topology was then confirmed from the host.** IPv6 is fully enabled on the host —
+bound on every adapter, `DisabledComponents` unset — and the Wi-Fi adapter still holds
+only a link-local `fe80::` address with no IPv6 default route anywhere. A host with IPv6
+enabled that never receives a global address proves the router advertises no IPv6 prefix.
+The LAN has no IPv6 at all.
+
+HAOS nevertheless has IPv6 up. The host's neighbour table lists
+`fe80::5909:4af0:ec38:1a71` against MAC `08-00-27-18-5D-89`, which is the VM's own NIC —
+link-local only, no global address. So HAOS resolves AAAA records, tries them, and gets
+ENETUNREACH immediately.
+
+`api.yotoplay.com` has 4 A records and no AAAA, so its failures are a different shape:
+the resolver asks for a record that does not exist and the router's DNS handles the
+empty answer badly. Likely to disappear along with the IPv6 attempts, but that is a
+hypothesis, not established.
+
+Nothing in the configuration needs IPv6 — 31 integration domains, and no `matter`,
+`thread`, `otbr` or `homekit` among them.
+
+**Two side findings, unrelated to the above.** The Wi-Fi adapter watchdog described in
+the environment notes **no longer exists** — the host has only three scheduled tasks
+(Bluetooth dongle, VM start, backup sync). And the host logged ephemeral port exhaustion
+twice, TCP on 08-20 14:12 and UDP on 08-20 23:07. A later snapshot shows 95 TCP sockets
+in total with 10 in `TimeWait` against a 16384 port range, so nothing is leaking — those
+were two transient spikes, not a trend. Neither finding affects HA's errors: the VM is
+bridged and runs its own IP stack.
+
+**Structural observation for later.** HAOS is bridged over a TP-Link USB nano Wi-Fi
+adapter (`nic1="bridged"`, `bridgeadapter1="TP-Link Wireless Nano USB Adapter"`) while
+the built-in Intel I219-LM gigabit port sits `Disconnected`. Nothing in this log blames
+it, and the last 48 hours were clean, but it is the fragile part of the chain and the
+likely reason a Wi-Fi watchdog once existed. Moving the bridge to Ethernet would not
+touch HAOS at all — the VM keeps its MAC, so its DHCP reservation and address survive.
+
+---
+
 ## 2026-08-21 — Heater automations rewrote a setpoint the valve already held
 
 **Task:** `ZIGBEE_DELIVERY_FAILED` filled 134 of the 243 lines in a 42 hour log — over
@@ -893,8 +1040,20 @@ UI and comments do not survive. `Sync TV ON/OFF` already followed that conventio
 automations now skip. Rendered again with the living room at 20.0, where the setpoint
 genuinely differs, and the write still happens, so winter behaviour is unchanged. The
 file is purely additive: 48 lines added, none removed, 56 automations before and after
-with no id gained or lost. Deployed to prod by the user. **Live confirmation that the
-log goes quiet is still pending.**
+with no id gained or lost.
+
+**Confirmed live on 2026-08-22.** A log covering 08-20 00:11 to 08-22 12:42 holds 48
+distinct heater failures, the last at 08-21 22:17:55 — minutes after the file was
+swapped in prod and reloaded. Nothing since, 14.4 hours. That is not a quiet spell: the
+failures ran at 1.07 per hour and the largest gap in the whole preceding window was 6.0
+hours, so 14.4 hours of silence is 2.4 times the widest normal gap. The kids room, which
+was firing every 30 to 60 minutes that evening, stopped mid-cadence. `ZIGBEE_DELIVERY_FAILED`
+went from 146 log lines to zero, and the remaining error volume for the last 14 hours is
+25 lines total from unrelated causes.
+
+**Worth remembering:** copying the file into the config folder changes nothing on its
+own. The automations live in memory until a reload or restart. The fix looked dead for a
+few minutes until that was done.
 
 **Still open:** delivery to a sleeping valve is not solved. The same failures can return
 in the heating season, when the write is genuinely needed. The retry then comes from the
